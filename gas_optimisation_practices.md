@@ -297,3 +297,88 @@ A timestamp of size uint48 will work for millions of years into the future. A bl
 
 ## Count from n to zero instead of counting from zero to n
 When setting a storage variable to zero, a refund is given, so the net gas spent on counting will be less if the final state of the storage variable is zero.
+
+##  Use the account nonce to predict the addresses of interdependent smart contracts thereby avoiding storage variables and address setter functions
+When using traditional contract deployment, the address of a smart contract can be deterministically computed based on the deployer’s address and their nonce
+
+StorageContract only allows Writer to set the storage variable x, which means it needs to know the address of Writer. But for Writer to write to StorageContract, it also needs to know the address of StorageContract.
+
+The below implementation is a naive approach to this problem. It handles it by having a setter function which sets a storage variable after deployment. But storage variables are expensive and we’d rather avoid them.
+
+```solidity
+contract StorageContract {
+    address immutable public writer;
+    uint256 public x;
+
+    constructor(address _writer) {
+        writer = _writer;
+    }
+
+    function setX(uint256 x_) external {
+        require(msg.sender == address(writer), "only writer can set");
+        x = x_;
+    }
+}
+
+contract Writer {
+    StorageContract public storageContract;
+
+    // cost: 49291
+    function set(uint256 x_) external {
+        storageContract.setX(x_);
+    }
+
+    function setStorageContract(address _storageContract) external {
+        storageContract = StorageContract(_storageContract);
+    }
+}
+```
+This costs more both at deployment and at runtime. It involves deploying the Writer, then deploying the StorageContract with the deployed Writer address set as the writer. Then setting Writer’s StorageContract variable with the newly created StorageContract. This involves a lot of steps and can be expensive since we store StorageContract in storage. Calling Writer.setX() costs 49k gas.
+
+A more efficient way to do this would be to calculate the address the StorageContract and Writer will be deployed to beforehand and set them in both their constructors.
+
+```solidity
+import {LibRLP} from "https://github.com/vectorized/solady/blob/main/src/utils/LibRLP.sol";
+
+contract StorageContract {
+    address immutable public writer;
+    uint256 public x;
+
+    constructor(address _writer) {
+        writer = _writer;
+    }
+
+    // cost: 47158
+    function setX(uint256 x_) external {
+        require(msg.sender == address(writer), "only writer can set");
+        x = x_;
+    }
+}
+
+contract Writer {
+    StorageContract immutable public storageContract;
+
+    constructor(StorageContract _storageContract) {
+        storageContract = _storageContract;
+    }
+
+    function set(uint256 x_) external {
+        storageContract.setX(x_);
+    }
+}
+
+// one time deployer.
+contract BurnerDeployer {
+    using LibRLP for address;
+
+    function deploy() public returns(StorageContract storageContract, address writer) {
+        StorageContract storageContractComputed = StorageContract(address(this).computeAddress(2)); // contracts nonce start at 1 and only increment when it creates a contract
+        writer = address(new Writer(storageContractComputed)); // first creation happens here using nonce = 1
+        storageContract = new StorageContract(writer); // second create happens here using nonce = 2
+        require(storageContract == storageContractComputed, "false compute of create1 address"); // sanity check
+    }
+}
+```
+Here, calling Writer.setX() costs 47k gas. We saved 2k+ gas by precomputing the address that StorageContract would be deployed to before deploying it so we could use it when deploying Writer, hence no need for a setter function.
+
+It is not required to use a separate contract to employ this technique, you can do it inside the deployment script instead.
