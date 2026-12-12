@@ -382,3 +382,19 @@ contract BurnerDeployer {
 Here, calling Writer.setX() costs 47k gas. We saved 2k+ gas by precomputing the address that StorageContract would be deployed to before deploying it so we could use it when deploying Writer, hence no need for a setter function.
 
 It is not required to use a separate contract to employ this technique, you can do it inside the deployment script instead.
+
+##  Make constructors payable
+
+```solidity
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.20;
+
+contract A {}
+
+contract B {
+    constructor() payable {}
+}
+```
+Making the constructor payable saved 200 gas on deployment. This is because non-payable functions have an implicit require(msg.value == 0) inserted in them. Additionally, fewer bytecode at deploy time mean less gas cost due to smaller calldata.
+
+There are good reasons to make a regular functions non-payable, but generally a contract is deployed by a privileged address who you can reasonably assume won’t send ether. This might not apply if inexperienced users are deploying the contract.
