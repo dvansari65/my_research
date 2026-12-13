@@ -398,3 +398,11 @@ contract B {
 Making the constructor payable saved 200 gas on deployment. This is because non-payable functions have an implicit require(msg.value == 0) inserted in them. Additionally, fewer bytecode at deploy time mean less gas cost due to smaller calldata.
 
 There are good reasons to make a regular functions non-payable, but generally a contract is deployed by a privileged address who you can reasonably assume won’t send ether. This might not apply if inexperienced users are deploying the contract.
+
+## Use selfdestruct in the constructor if the contract is one-time use
+
+Sometimes, contracts are used to deploy several contracts in one transaction, which necessitates doing it in the constructor.
+
+If the contract’s only use is the code in the constructor, then selfdestructing at the end of the operation will save gas.
+
+Although selfdestruct is set for removal in an upcoming hardfork, it will still be supported in the constructor per EIP 6780.
