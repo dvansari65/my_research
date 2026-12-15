@@ -406,3 +406,91 @@ Sometimes, contracts are used to deploy several contracts in one transaction, wh
 If the contract’s only use is the code in the constructor, then selfdestructing at the end of the operation will save gas.
 
 Although selfdestruct is set for removal in an upcoming hardfork, it will still be supported in the constructor per EIP 6780.
+
+## Understand the trade-offs when choosing between internal functions and modifiers
+Modifiers inject its implementation bytecode where it is used while internal functions jump to the location in the runtime code where the its implementation is. This brings certain trade-offs to both options.
+
+1. Using modifiers more than once means repetitiveness and increase in size of the runtime code but reduces gas cost because of the absence of jumping to the internal function execution offset and jumping back to continue. This means that if runtime gas cost matter most to you, then modifiers should be your choice but if deployment gas cost and/or reducing the size of the creation code is most important to you then using internal functions will be best.
+
+2.However, modifiers have the tradeoff that they can only be executed at the start or end of a function. This means executing it at the middle of a function wouldn’t be directly possible, at least not without internal functions which kill the original purpose. This affects it’s flexibility. Internal functions however can be called at any point in a function.
+
+```
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.19;
+
+/** deployment gas cost: 195435
+    gas per call:
+              restrictedAction1: 28367
+              restrictedAction2: 28377
+              restrictedAction3: 28411
+ */
+ contract Modifier {
+    address owner;
+    uint256 val;
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    modifier onlyOwner() {
+        require(msg.sender == owner);
+        _;
+    }
+
+    function restrictedAction1() external onlyOwner {
+        val = 1;
+    }
+
+    function restrictedAction2() external onlyOwner {
+        val = 2;
+    }
+
+    function restrictedAction3() external onlyOwner {
+        val = 3;
+    }
+}
+
+/** deployment gas cost: 159309
+    gas per call:
+              restrictedAction1: 28391
+              restrictedAction2: 28401
+              restrictedAction3: 28435
+ */
+ contract InternalFunction {
+    address owner;
+    uint256 val;
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function onlyOwner() internal view {
+        require(msg.sender == owner);
+    }
+
+    function restrictedAction1() external {
+        onlyOwner();
+        val = 1;
+    }
+
+    function restrictedAction2() external {
+        onlyOwner();
+        val = 2;
+    }
+
+    function restrictedAction3() external {
+        onlyOwner();
+        val = 3;
+    }
+}
+```
+| Operation          | Deployment | restrictedAction1 | restrictedAction2 | restrictedAction3 |
+|--------------------|-----------:|------------------:|------------------:|------------------:|
+| Modifiers          | 195435     | 28367             | 28377             | 28411             |
+| Internal Functions | 159309     | 28391             | 28401             | 28435             |
+
+From the table above, we can see that the contract that uses modifiers cost more than 35k gas more than the contract using internal functions when deploying it due to repetition of the onlyOwner functionality in 3 functions.
+
+During runtime, we can see that each function using modifiers cost a fixed 24 gas less than the functions using internal functions.
+
+
