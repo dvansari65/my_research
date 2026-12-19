@@ -493,4 +493,12 @@ From the table above, we can see that the contract that uses modifiers cost more
 
 During runtime, we can see that each function using modifiers cost a fixed 24 gas less than the functions using internal functions.
 
+## Use clones or metaproxies when deploying very similar smart contracts that are not called frequently
+
+When deploying multiple similar smart contracts, the gas costs can be high. To reduce these costs, you can use minimal clones or metaproxies which store the address of the implementation contract in their bytecode and interact with it as a proxy.
+
+However, there is a trade-off between the runtime cost and deployment cost of clones. Clones are more expensive to interact with than normal contracts due to the delegatecall they use, so they should only be used when you don’t need to interact with them frequently. For example, the Gnosis Safe contract uses clones to reduce deployment costs.
+
+
+
 
