@@ -500,5 +500,11 @@ When deploying multiple similar smart contracts, the gas costs can be high. To r
 However, there is a trade-off between the runtime cost and deployment cost of clones. Clones are more expensive to interact with than normal contracts due to the delegatecall they use, so they should only be used when you don’t need to interact with them frequently. For example, the Gnosis Safe contract uses clones to reduce deployment costs.
 
 
+## Admin functions can be payable
+We can make admin specific functions payable to save gas, because the compiler won’t be checking the callvalue of the function.
+
+This will also make the contract smaller and cheaper to deploy as there will be fewer opcodes in the creation and runtime code.
+
+
 
 
