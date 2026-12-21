@@ -505,6 +505,8 @@ We can make admin specific functions payable to save gas, because the compiler w
 
 This will also make the contract smaller and cheaper to deploy as there will be fewer opcodes in the creation and runtime code.
 
+## Custom errors are (usually) smaller than require statements
+Custom errors are cheaper than require statements with strings because of how custom errors are handled. Solidity stores only the first 4 bytes of the hash of the error signature and returns only that. This means during reverting, only 4 bytes needs to be stored in memory. In the case of string messages in require statements, Solidity has to store(in memory) and revert with at least 64 bytes.
 
 
 
