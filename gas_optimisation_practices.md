@@ -508,5 +508,20 @@ This will also make the contract smaller and cheaper to deploy as there will be 
 ## Custom errors are (usually) smaller than require statements
 Custom errors are cheaper than require statements with strings because of how custom errors are handled. Solidity stores only the first 4 bytes of the hash of the error signature and returns only that. This means during reverting, only 4 bytes needs to be stored in memory. In the case of string messages in require statements, Solidity has to store(in memory) and revert with at least 64 bytes.
 
+## Use fallback or receive instead of deposit() when transferring Ether
+Similar to above, you can “just transfer” ether to a contract and have it respond to the transfer instead of using a payable function. This of course, depends on the rest of the contract’s architecture.
+
+Example Deposit in AAVE
+
+```solidity 
+contract AddLiquidity{
+
+    receive() external payable {
+      IWETH(weth).deposit{msg.value}();
+      AAVE.deposit(weth, msg.value, msg.sender, REFERRAL_CODE)
+    }
+}
+```
+The fallback function is capable of receiving bytes data which can be parsed with abi.decode. This servers as an alternative to supplying arguments to a deposit function.
 
 
