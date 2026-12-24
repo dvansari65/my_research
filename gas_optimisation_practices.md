@@ -525,3 +525,14 @@ contract AddLiquidity{
 The fallback function is capable of receiving bytes data which can be parsed with abi.decode. This servers as an alternative to supplying arguments to a deposit function.
 
 
+## Use ERC2930 access list transactions when making cross-contract calls to pre-warm storage slots and contract addresses
+
+Access list transactions allow you to prepay the gas costs for some storage and call operations, with a 200 gas discount. This can save gas on further state or storage access, which is paid as a warm access.
+
+If your transaction will make a cross-contract call, you should almost certainly be using access list transactions.
+
+When calling clones or proxies which always involve a cross-contract call via delegatecall, you should make the transaction an access list transaction.
+
+We have a dedicated blog post on this, visit https://rareskills.io/post/eip-2930-optional-access-list-ethereum to learn more.
+
+
