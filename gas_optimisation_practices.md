@@ -536,3 +536,28 @@ When calling clones or proxies which always involve a cross-contract call via de
 We have a dedicated blog post on this, visit https://rareskills.io/post/eip-2930-optional-access-list-ethereum to learn more.
 
 
+## Use multidelegatecall to batch transactions
+Multi-delegatecall helps the msg.sender to call multiple functions within a contract while preserving the env vars like msg.sender and msg.value.
+
+Note: Be mindful that since msg.value is persistent, it can lead to issues that the developer need to address while inheriting multi delegatecall in their contract.
+
+Example of Multi delegatecall is Uniswap’s implementation below:
+```solidity
+function multicall(bytes[] calldata data) public payable override returns (bytes[] memory results) {
+        results = new bytes[](data.length);
+        for (uint256 i = 0; i < data.length; i++) {
+            (bool success, bytes memory result) = address(this).delegatecall(data[i]);
+
+            if (!success) {
+                // Next 5 lines from https://ethereum.stackexchange.com/a/83577
+                if (result.length < 68) revert();
+                assembly {
+                    result := add(result, 0x04)
+                }
+                revert(abi.decode(result, (string)));
+            }
+
+            results[i] = result;
+        }
+    }
+```
