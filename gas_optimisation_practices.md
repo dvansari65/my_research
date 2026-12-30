@@ -561,3 +561,8 @@ function multicall(bytes[] calldata data) public payable override returns (bytes
         }
     }
 ```
+## ERC1155 is a cheaper non-fungible token than ERC721
+
+The ERC721 balanceOf function is rarely used in practice but adds a storage overhead whenever a mint and transfer happens. ERC1155 tracks balance per id, and also uses the same balance to track ownership of the id. If the maximum supply for each id is one, then the token becomes non-fungible per each id.
+
+
